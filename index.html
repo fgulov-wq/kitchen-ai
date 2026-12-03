@@ -1,0 +1,256 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Кулинарный ИИ-агент</title>
+  <script src="https://unpkg.com"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #f0f2f5;
+      color: #1c1e21;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      padding-bottom: 40px;
+      line-height: 1.4;
+    }
+    .header {
+      background: #ffffff;
+      padding: 14px 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .header-title { font-size: 18px; font-weight: 700; color: #000000; }
+    .header-sub { font-size: 12px; color: #65676b; margin-top: 2px; }
+    .badge { background: #e7f3ff; color: #1877f2; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 20px; }
+    .container { max-width: 600px; margin: 0 auto; padding: 16px; }
+    .tabs { display: flex; background: #e4e6eb; padding: 4px; border-radius: 12px; margin-bottom: 16px; }
+    .tab-btn {
+      flex: 1; border: none; background: transparent; padding: 10px;
+      font-size: 14px; font-weight: 600; color: #65676b; border-radius: 9px; cursor: pointer;
+    }
+    .tab-btn.active { background: #ffffff; color: #000000; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+    .card { background: #ffffff; border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+    .card-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .card-desc { font-size: 12px; color: #65676b; margin-bottom: 12px; }
+    .chips-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      border: 1px solid #dcdfe6; background: #f8f9fa; color: #333333;
+      padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    .chip.selected { background: #2688eb; color: #ffffff; border-color: #2688eb; }
+    .primary-btn {
+      width: 100%; background: #2688eb; color: #ffffff; border: none; padding: 14px;
+      border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer;
+      box-shadow: 0 2px 6px rgba(38, 136, 235, 0.3); margin-top: 6px;
+    }
+    .summary-bar {
+      background: #e7f3ff; border: 1px solid #cce4ff; padding: 12px 14px; border-radius: 12px;
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;
+      font-size: 13px; color: #0c5460;
+    }
+    .link-btn { background: none; border: none; color: #2688eb; font-weight: 600; font-size: 13px; text-decoration: underline; cursor: pointer; }
+    textarea {
+      width: 100%; border: 1px solid #ccd0d5; border-radius: 12px; padding: 12px;
+      font-size: 14px; font-family: inherit; resize: vertical; margin-bottom: 14px;
+    }
+    .time-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .hidden { display: none !important; }
+    .result-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ebedf0; padding-bottom: 10px; margin-bottom: 12px; }
+    .device-tag { background: #e6f4ea; color: #137333; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; }
+    .recipe-text { font-size: 14px; color: #1c1e21; white-space: pre-line; line-height: 1.5; }
+    details { margin-top: 14px; padding-top: 10px; border-top: 1px solid #ebedf0; font-size: 12px; color: #65676b; }
+    pre { background: #1e1e1e; color: #4af626; padding: 10px; border-radius: 8px; overflow-x: auto; margin-top: 8px; font-size: 11px; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div>
+      <div class="header-title">Моя Кухня ИИ</div>
+      <div class="header-sub" id="user-greeting">Настройте инвентарь и продукты</div>
+    </div>
+    <div class="badge">MVP v1.0</div>
+  </div>
+
+  
+
+    <!-- ЭКРАН 1: КОНСТРУКТОР КУХНИ -->
+    <div id="screen-kitchen">
+      <div class="card">
+        <div class="card-title">Техника на кухне</div>
+        <div class="card-desc">Отметьте приборы, которые у вас есть</div>
+        <div class="chips-wrap" id="appliances-list">
+          <button type="button" class="chip" onclick="toggleChip(this)">Газовая плита</button>
+          <button type="button" class="chip selected" onclick="toggleChip(this)">Индукционная плита</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Духовка</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Аэрогриль</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Мультиварка</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Микроволновка</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Погружной блендер</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Тостер</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Гриль-пресс</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Посуда и инвентарь</div>
+        <div class="card-desc">В чем вы обычно готовите</div>
+        <div class="chips-wrap" id="tools-list">
+          <button type="button" class="chip selected" onclick="toggleChip(this)">Сковорода антипригарная</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Чугунная сковорода</button>
+          <button type="button" class="chip selected" onclick="toggleChip(this)">Кастрюля</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Форма для запекания</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Сотейник</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Дуршлаг</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Терка</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Базовая полка</div>
+        <div class="card-desc">Продукты и специи, которые есть почти всегда</div>
+        <div class="chips-wrap" id="pantry-list">
+          <button type="button" class="chip selected" onclick="toggleChip(this)">Подсолнечное масло</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Сливочное масло</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Оливковое масло</button>
+          <button type="button" class="chip selected" onclick="toggleChip(this)">Соль и перец</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Чеснок</button>
+          <button type="button" class="chip selected" onclick="toggleChip(this)">Лук репчатый</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Рис</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Гречка</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Макароны</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Мука</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Яйца</button>
+          <button type="button" class="chip" onclick="toggleChip(this)">Соевый соус</button>
+        </div>
+      </div>
+
+      <button type="button" class="primary-btn" onclick="saveAndContinue()">Сохранить кухню и перейти к рецептам →</button>
+    </div>
+
+    <!-- ЭКРАН 2: ГЕНЕРАЦИЯ РЕЦЕПТА -->
+    <div id="screen-cook" class="hidden">
+      <div class="summary-bar">
+        <div>
+          <strong>Активный профиль:</strong>
+          <span id="profile-summary">Приборов: 1, посуды: 2, база: 3</span>
+        </div>
+        <button type="button" class="link-btn" onclick="switchTab('kitchen')">Изменить</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="margin-bottom: 8px;">Что есть в холодильнике?</div>
+        <textarea id="fridge-input" rows="3" placeholder="Например: куриное филе 400г, половина кабачка, сметана, сыр..."></textarea>
+
+        <div class="card-title" style="margin-bottom: 8px;">Сколько есть времени?</div>
+        <div class="time-grid">
+          <button type="button" class="chip time-btn" onclick="selectTime(this, 'до 15 минут')">До 15 мин</button>
+          <button type="button" class="chip time-btn selected" onclick="selectTime(this, 'до 30 минут')">До 30 мин</button>
+          <button type="button" class="chip time-btn" onclick="selectTime(this, 'до 1 часа')">До 1 часа</button>
+        </div>
+
+        <button type="button" class="primary-btn" id="generate-btn" onclick="generateRecipe()">Придумать рецепт</button>
+      </div>
+
+      <div class="card hidden" id="result-box">
+        <div class="result-header">
+          <div class="card-title" style="margin:0;">Рецепт от ИИ-агента</div>
+          <div class="device-tag" id="recipe-device">Под вашу технику</div>
+        </div>
+        <div class="recipe-text" id="recipe-content"></div>
+
+        <details>
+          <summary style="cursor: pointer;">Показать JSON-профиль для бэкенда</summary>
+          <pre id="debug-json"></pre>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if (window.vkBridge) {
+      vkBridge.send('VKWebAppInit');
+      vkBridge.send('VKWebAppGetUserInfo').then(function(data) {
+if (data && data.first_name) {
+document.getElementById('user-greeting').innerText = 'Привет, ' + data.first_name + '! Настрой свою кухню';
+}
+}).catch(function() {});
+}
+var selectedTime = 'до 30 минут';
+function toggleChip(btn) {
+btn.classList.toggle('selected');
+updateSummary();
+}
+function getSelectedTexts(containerId) {
+var container = document.getElementById(containerId);
+var selected = container.querySelectorAll('.chip.selected');
+var result = [];
+for (var i = 0; i < selected.length; i++) {
+result.push(selected[i].innerText);
+}
+return result;
+}
+function updateSummary() {
+var a = getSelectedTexts('appliances-list').length;
+var t = getSelectedTexts('tools-list').length;
+var p = getSelectedTexts('pantry-list').length;
+document.getElementById('profile-summary').innerText = 'Приборов: ' + a + ', посуды: ' + t + ', база: ' + p;
+}
+function switchTab(tab) {
+document.getElementById('screen-kitchen').classList.toggle('hidden', tab !== 'kitchen');
+document.getElementById('screen-cook').classList.toggle('hidden', tab !== 'cook');
+document.getElementById('tab-kitchen').classList.toggle('active', tab === 'kitchen');
+document.getElementById('tab-cook').classList.toggle('active', tab === 'cook');
+updateSummary();
+}
+function saveAndContinue() {
+switchTab('cook');
+}
+function selectTime(btn, timeStr) {
+var btns = document.querySelectorAll('.time-btn');
+for (var i = 0; i < btns.length; i++) {
+btns[i].classList.remove('selected');
+}
+btn.classList.add('selected');
+selectedTime = timeStr;
+}
+function generateRecipe() {
+var fridge = document.getElementById('fridge-input').value.trim();
+if (!fridge) {
+alert('Напишите, какие продукты есть у вас в холодильнике!');
+return;
+}
+var appliances = getSelectedTexts('appliances-list');
+var tools = getSelectedTexts('tools-list');
+var pantry = getSelectedTexts('pantry-list');
+var payload = {
+kitchen_profile: {
+appliances: appliances,
+tools: tools,
+pantry: pantry
+},
+current_ingredients: fridge,
+max_time: selectedTime
+};
+var mainDevice = appliances[0] || 'ваша плита';
+var mainTool = tools[0] || 'базовая посуда';
+document.getElementById('result-box').classList.remove('hidden');
+document.getElementById('recipe-device').innerText = mainDevice;
+document.getElementById('recipe-content').innerText =
+'Отличный набор! Учитывая, что у вас есть ' + mainDevice.toLowerCase() + ' и ' + mainTool.toLowerCase() + ', а время ограничено (' + selectedTime + '), предлагаю быстрый вариант:\n\n' +
+'1. Подготовьте ваши основные продукты (' + fridge + ') и нарежьте их средними кусочками для равномерного приготовления.\n' +
+'2. Используйте базовые запасы (' + (pantry.slice(0, 3).join(', ') || 'базовые специи') + ').\n' +
+'3. Готовьте, используя прибор «' + mainDevice + '», на среднем режиме около 15 минут.\n\n' +
+'⚠️ Сейчас включен демо-режим интерфейса. Подключите ваш бэкенд с кодом разметки, чтобы получать живые рецепты от нейросети.';
+document.getElementById('debug-json').innerText = JSON.stringify(payload, null, 2);
+}
+ </script>
+</body>
+</html>
