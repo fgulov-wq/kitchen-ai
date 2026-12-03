@@ -5,8 +5,21 @@
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Кулинарный ИИ-агент</title>
-  
- <script src="https://jsdelivr.net" async onload="if(window.vkBridge){vkBridge.send('VKWebAppInit');}"></script>
+  <script src="https://jsdelivr.net"></script>
+  <script>
+    (function() {
+      if (window.vkBridge) {
+        window.vkBridge.send('VKWebAppInit');
+      } else if (window.parent && window.parent !== window) {
+        window.parent.postMessage({
+          type: 'vk-connect',
+          handler: 'VKWebAppInit',
+          params: {},
+          requestId: '1'
+        }, '*');
+      }
+    })();
+  </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
