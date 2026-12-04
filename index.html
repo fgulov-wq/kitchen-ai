@@ -84,7 +84,6 @@
   </style>
 </head>
 <body>
-
   <div class="header">
     <div>
       <div class="header-title">Моя Кухня ИИ</div>
@@ -92,9 +91,11 @@
     </div>
     <div class="badge">MVP v1.0</div>
   </div>
-
-  
-
+    <div class="container">
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tab-kitchen" onclick="switchTab('kitchen')">1. Моя кухня</button>
+      <button type="button" class="tab-btn" id="tab-cook" onclick="switchTab('cook')">2. Что приготовить?</button>
+    </div>
     <!-- ЭКРАН 1: КОНСТРУКТОР КУХНИ -->
     <div id="screen-kitchen">
       <div class="card">
@@ -227,14 +228,15 @@ updateSummary();
 function saveAndContinue() {
 switchTab('cook');
 }
-function selectTime(btn, timeStr) {
-var btns = document.querySelectorAll('.time-btn');
-for (var i = 0; i < btns.length; i++) {
-btns[i].classList.remove('selected');
-}
-btn.classList.add('selected');
-selectedTime = timeStr;
-}
+    function selectTime(btn, timeStr) {
+      var btns = document.querySelectorAll('.time-btn');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.remove('selected');
+      }
+      btn.classList.add('selected');
+      selectedTime = timeStr;
+    }
+
     async function generateRecipe() {
       var fridge = document.getElementById('fridge-input').value.trim();
       if (!fridge) {
@@ -259,7 +261,6 @@ selectedTime = timeStr;
         current_ingredients: fridge,
         max_time: selectedTime
       };
-
       try {
         var response = await fetch('https://functions.yandexcloud.net/d4evtag80v51k6798sqj', {
           method: 'POST',
@@ -280,5 +281,6 @@ selectedTime = timeStr;
         btn.disabled = false;
       }
     }
+  </script>
 </body>
 </html>
