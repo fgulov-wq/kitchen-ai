@@ -273,7 +273,9 @@ switchTab('cook');
 
         document.getElementById('result-box').classList.remove('hidden');
         document.getElementById('recipe-device').innerText = appliances[0] || 'Под вашу кухню';
-        document.getElementById('recipe-content').innerText = data.recipe || ('Ошибка: ' + (data.error || 'Нет ответа от ИИ'));
+        var rawText = data.recipe || ('Ошибка: ' + (data.error || 'Нет ответа от ИИ'));
+var formattedHtml = rawText.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+document.getElementById('recipe-content').innerHTML = formattedHtml;
         document.getElementById('debug-json').innerText = JSON.stringify(payload, null, 2);
       } catch (err) {
         alert('Ошибка соединения с сервером ИИ: ' + err.message);
