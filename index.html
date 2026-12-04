@@ -235,36 +235,50 @@ btns[i].classList.remove('selected');
 btn.classList.add('selected');
 selectedTime = timeStr;
 }
-function generateRecipe() {
-var fridge = document.getElementById('fridge-input').value.trim();
-if (!fridge) {
-alert('Напишите, какие продукты есть у вас в холодильнике!');
-return;
-}
-var appliances = getSelectedTexts('appliances-list');
-var tools = getSelectedTexts('tools-list');
-var pantry = getSelectedTexts('pantry-list');
-var payload = {
-kitchen_profile: {
-appliances: appliances,
-tools: tools,
-pantry: pantry
-},
-current_ingredients: fridge,
-max_time: selectedTime
-};
-var mainDevice = appliances[0] || 'ваша плита';
-var mainTool = tools[0] || 'базовая посуда';
-document.getElementById('result-box').classList.remove('hidden');
-document.getElementById('recipe-device').innerText = mainDevice;
-document.getElementById('recipe-content').innerText =
-'Отличный набор! Учитывая, что у вас есть ' + mainDevice.toLowerCase() + ' и ' + mainTool.toLowerCase() + ', а время ограничено (' + selectedTime + '), предлагаю быстрый вариант:\n\n' +
-'1. Подготовьте ваши основные продукты (' + fridge + ') и нарежьте их средними кусочками для равномерного приготовления.\n' +
-'2. Используйте базовые запасы (' + (pantry.slice(0, 3).join(', ') || 'базовые специи') + ').\n' +
-'3. Готовьте, используя прибор «' + mainDevice + '», на среднем режиме около 15 минут.\n\n' +
-'⚠️ Сейчас включен демо-режим интерфейса. Подключите ваш бэкенд с кодом разметки, чтобы получать живые рецепты от нейросети.';
-document.getElementById('debug-json').innerText = JSON.stringify(payload, null, 2);
-}
- </script>
+    async function generateRecipe() {
+      var fridge = document.getElementById('fridge-input').value.trim();
+      if (!fridge) {
+        alert('Напишите, какие продукты есть у вас в холодильнике!');
+        return;
+      }
+
+      var btn = document.getElementById('generate-btn');
+      btn.innerText = 'Шеф-повар придумывает рецепт...';
+      btn.disabled = true;
+
+      var appliances = getSelectedTexts('appliances-list');
+      var tools = getSelectedTexts('tools-list');
+      var pantry = getSelectedTexts('pantry-list');
+
+      var payload = {
+        kitchen_profile: {
+          appliances: appliances,
+          tools: tools,
+          pantry: pantry
+        },
+        current_ingredients: fridge,
+        max_time: selectedTime
+      };
+
+      try {
+        var response = await fetch('https://functions.yandexcloud.net/d4evtag80v51k6798sqj', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        var data = await response.json();
+
+        document.getElementById('result-box').classList.remove('hidden');
+        document.getElementById('recipe-device').innerText = appliances[0] || 'Под вашу кухню';
+        document.getElementById('recipe-content').innerText = data.recipe || ('Ошибка: ' + (data.error || 'Нет ответа от ИИ'));
+        document.getElementById('debug-json').innerText = JSON.stringify(payload, null, 2);
+      } catch (err) {
+        alert('Ошибка соединения с сервером ИИ: ' + err.message);
+      } finally {
+        btn.innerText = 'Придумать рецепт';
+        btn.disabled = false;
+      }
+    }
 </body>
 </html>
