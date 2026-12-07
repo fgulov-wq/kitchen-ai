@@ -167,7 +167,11 @@
           <button type="button" class="chip time-btn selected" onclick="selectTime(this, 'до 30 минут')">До 30 мин</button>
           <button type="button" class="chip time-btn" onclick="selectTime(this, 'до 1 часа')">До 1 часа</button>
         </div>
-
+        <div style="margin-bottom: 14px;">
+          <button type="button" class="chip" id="michelin-btn" onclick="this.classList.toggle('selected')" style="width: 100%; text-align: center; font-weight: 600;">
+            ✨ Мишленовская фишка (секрет шефа)
+          </button>
+        </div>
         <button type="button" class="primary-btn" id="generate-btn" onclick="generateRecipe()">Придумать рецепт</button>
       </div>
 
@@ -177,139 +181,184 @@
           <div class="device-tag" id="recipe-device">Под вашу технику</div>
         </div>
         <div class="recipe-text" id="recipe-content"></div>
+                <button type="button" id="copy-btn" onclick="copyRecipe()" style="width: 100%; margin-top: 14px; padding: 11px; border-radius: 10px; border: 1px solid #dcdfe6; background: #f8f9fa; color: #1c1e21; font-size: 14px; font-weight: 600; cursor: pointer;">
+          Скопировать рецепт
+        </button>
+
       </div>
     </div>
   </div>
 
-   <script>
-    if (window.vkBridge) {
-      vkBridge.send('VKWebAppInit');
-      vkBridge.send('VKWebAppGetUserInfo').then(function(data) {
-        if (data && data.first_name) {
-          document.getElementById('user-greeting').innerText = 'Привет, ' + data.first_name + '! Настрой свою кухню';
-        }
-      }).catch(function() {});
-    }
-
-    var selectedTime = 'до 30 минут';
-
-    function toggleChip(btn) {
-      btn.classList.toggle('selected');
-      updateSummary();
-      saveKitchenState();
-    }
-
-    function saveKitchenState() {
-      var state = {
-        appliances: getSelectedTexts('appliances-list'),
-        tools: getSelectedTexts('tools-list'),
-        pantry: getSelectedTexts('pantry-list')
-      };
-      try { localStorage.setItem('my_kitchen_profile', JSON.stringify(state)); } catch (e) {}
-    }
-
-    function loadKitchenState() {
-      try {
-        var raw = localStorage.getItem('my_kitchen_profile');
-        if (!raw) return;
-        var state = JSON.parse(raw);
-        ['appliances', 'tools', 'pantry'].forEach(function(key) {
-          var list = document.getElementById(key + '-list');
-          if (!list || !state[key]) return;
-          list.querySelectorAll('.chip').forEach(function(btn) {
-            btn.classList.toggle('selected', state[key].indexOf(btn.innerText) !== -1);
-          });
-        });
-      } catch (e) {}
-    }
-
-    function getSelectedTexts(containerId) {
-      var container = document.getElementById(containerId);
-      var selected = container.querySelectorAll('.chip.selected');
-      var result = [];
-      for (var i = 0; i < selected.length; i++) {
-        result.push(selected[i].innerText);
+  <script>
+  if (window.vkBridge) {
+    vkBridge.send('VKWebAppInit');
+    vkBridge.send('VKWebAppGetUserInfo').then(function(data) {
+      if (data && data.first_name) {
+        document.getElementById('user-greeting').innerText = 'Привет, ' + data.first_name + '! Настрой свою кухню';
       }
-      return result;
-    }
+    }).catch(function() {});
+  }
 
-    function updateSummary() {
-      var a = getSelectedTexts('appliances-list').length;
-      var t = getSelectedTexts('tools-list').length;
-      var p = getSelectedTexts('pantry-list').length;
-      document.getElementById('profile-summary').innerText = 'Приборов: ' + a + ', посуды: ' + t + ', база: ' + p;
-    }
+  var selectedTime = 'до 30 минут';
 
-    function switchTab(tab) {
-      document.getElementById('screen-kitchen').classList.toggle('hidden', tab !== 'kitchen');
-      document.getElementById('screen-cook').classList.toggle('hidden', tab !== 'cook');
-      document.getElementById('tab-kitchen').classList.toggle('active', tab === 'kitchen');
-      document.getElementById('tab-cook').classList.toggle('active', tab === 'cook');
-      updateSummary();
-    }
-
-    function saveAndContinue() {
-      switchTab('cook');
-    }
-
-    function selectTime(btn, timeStr) {
-      var btns = document.querySelectorAll('.time-btn');
-      for (var i = 0; i < btns.length; i++) {
-        btns[i].classList.remove('selected');
-      }
-      btn.classList.add('selected');
-      selectedTime = timeStr;
-    }
-
-    async function generateRecipe() {
-      var fridge = document.getElementById('fridge-input').value.trim();
-      if (!fridge) {
-        alert('Напишите, какие продукты есть у вас в холодильнике!');
-        return;
-      }
-
-      var btn = document.getElementById('generate-btn');
-      btn.innerText = 'Шеф-повар придумывает рецепт...';
-      btn.disabled = true;
-
-      var appliances = getSelectedTexts('appliances-list');
-      var tools = getSelectedTexts('tools-list');
-      var pantry = getSelectedTexts('pantry-list');
-
-      var payload = {
-        kitchen_profile: {
-          appliances: appliances,
-          tools: tools,
-          pantry: pantry
-        },
-        current_ingredients: fridge,
-        max_time: selectedTime
-      };
-
-      try {
-        var response = await fetch('https://functions.yandexcloud.net/d4evtag80v51k6798sqj', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-
-        var data = await response.json();
-
-        document.getElementById('result-box').classList.remove('hidden');
-        document.getElementById('recipe-device').innerText = appliances[0] || 'Под вашу кухню';
-        var rawText = data.recipe || ('Ошибка: ' + (data.error || 'Нет ответа от ИИ'));
-        var formattedHtml = rawText.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-        document.getElementById('recipe-content').innerHTML = formattedHtml;
-      } catch (err) {
-        alert('Ошибка соединения с сервером ИИ: ' + err.message);
-      } finally {
-        btn.innerText = 'Придумать рецепт';
-        btn.disabled = false;
-      }
-    }
-
-    loadKitchenState();
+  function toggleChip(btn) {
+    btn.classList.toggle('selected');
     updateSummary();
-  </script>
+    saveKitchenState();
+  }
+
+  function saveKitchenState() {
+    var state = {
+      appliances: getSelectedTexts('appliances-list'),
+      tools: getSelectedTexts('tools-list'),
+      pantry: getSelectedTexts('pantry-list')
+    };
+    try { localStorage.setItem('my_kitchen_profile', JSON.stringify(state)); } catch (e) {}
+  }
+
+  function loadKitchenState() {
+    try {
+      var raw = localStorage.getItem('my_kitchen_profile');
+      if (!raw) return;
+      var state = JSON.parse(raw);
+      ['appliances', 'tools', 'pantry'].forEach(function(key) {
+        var list = document.getElementById(key + '-list');
+        if (!list || !state[key]) return;
+        list.querySelectorAll('.chip').forEach(function(btn) {
+          btn.classList.toggle('selected', state[key].indexOf(btn.innerText) !== -1);
+        });
+      });
+    } catch (e) {}
+  }
+
+  function getSelectedTexts(containerId) {
+    var container = document.getElementById(containerId);
+    var selected = container.querySelectorAll('.chip.selected');
+    var result = [];
+    for (var i = 0; i < selected.length; i++) {
+      result.push(selected[i].innerText);
+    }
+    return result;
+  }
+
+  function updateSummary() {
+    var a = getSelectedTexts('appliances-list').length;
+    var t = getSelectedTexts('tools-list').length;
+    var p = getSelectedTexts('pantry-list').length;
+    document.getElementById('profile-summary').innerText = 'Приборов: ' + a + ', посуды: ' + t + ', база: ' + p;
+  }
+
+  function switchTab(tab) {
+    document.getElementById('screen-kitchen').classList.toggle('hidden', tab !== 'kitchen');
+    document.getElementById('screen-cook').classList.toggle('hidden', tab !== 'cook');
+    document.getElementById('tab-kitchen').classList.toggle('active', tab === 'kitchen');
+    document.getElementById('tab-cook').classList.toggle('active', tab === 'cook');
+    updateSummary();
+  }
+
+  function saveAndContinue() {
+    switchTab('cook');
+  }
+
+  function selectTime(btn, timeStr) {
+    var btns = document.querySelectorAll('.time-btn');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.remove('selected');
+    }
+    btn.classList.add('selected');
+    selectedTime = timeStr;
+  }
+
+  async function generateRecipe() {
+    var fridge = document.getElementById('fridge-input').value.trim();
+    if (!fridge) {
+      alert('Напишите, какие продукты есть у вас в холодильнике!');
+      return;
+    }
+
+    var btn = document.getElementById('generate-btn');
+    btn.innerText = 'Шеф-повар придумывает рецепт...';
+    btn.disabled = true;
+
+    var appliances = getSelectedTexts('appliances-list');
+    var tools = getSelectedTexts('tools-list');
+    var pantry = getSelectedTexts('pantry-list');
+    var isMichelin = document.getElementById('michelin-btn').classList.contains('selected');
+
+    var payload = {
+      kitchen_profile: {
+        appliances: appliances,
+        tools: tools,
+        pantry: pantry
+      },
+      current_ingredients: fridge,
+      max_time: selectedTime,
+      michelin_tip: isMichelin
+    };
+
+    try {
+      var response = await fetch('https://yandexcloud.net', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      var data = await response.json();
+
+      document.getElementById('result-box').classList.remove('hidden');
+      document.getElementById('recipe-device').innerText = appliances[0] || 'Под вашу кухню';
+      var rawText = data.recipe || ('Ошибка: ' + (data.error || 'Нет ответа от ИИ'));
+      var formattedHtml = rawText.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      document.getElementById('recipe-content').innerHTML = formattedHtml;
+    } catch (err) {
+      alert('Ошибка соединения с сервером ИИ: ' + err.message);
+    } finally {
+      btn.innerText = 'Придумать рецепт';
+      btn.disabled = false;
+    }
+  }
+
+  function copyRecipe() {
+    var text = document.getElementById('recipe-content').innerText;
+    var btn = document.getElementById('copy-btn');
+
+    function showSuccess() {
+      btn.innerText = '✓ Рецепт скопирован';
+      btn.style.background = '#e6f4ea';
+      btn.style.color = '#137333';
+      btn.style.borderColor = '#ceead6';
+      setTimeout(function() {
+        btn.innerText = 'Скопировать рецепт';
+        btn.style.background = '#f8f9fa';
+        btn.style.color = '#1c1e21';
+        btn.style.borderColor = '#dcdfe6';
+      }, 2000);
+    }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(showSuccess).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+
+    function fallbackCopy() {
+      var area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.focus();
+      area.select();
+      try {
+        document.execCommand('copy');
+        showSuccess();
+      } catch (e) {}
+      document.body.removeChild(area);
+    }
+  }
+
+  loadKitchenState();
+  updateSummary();
+</script>
 </body>
 </html>
