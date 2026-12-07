@@ -7,15 +7,13 @@
   <title>Кулинарный ИИ-агент</title>
   <script>
     (function() {
-      if (window.vkBridge) {
-        window.vkBridge.send('VKWebAppInit');
+      var payload = JSON.stringify({ requestId: '1' });
+      if (window.AndroidBridge && window.AndroidBridge.VKWebAppInit) {
+        window.AndroidBridge.VKWebAppInit(payload);
+      } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.VKWebAppInit) {
+        window.webkit.messageHandlers.VKWebAppInit.postMessage({ requestId: '1' });
       } else if (window.parent && window.parent !== window) {
-        window.parent.postMessage({
-          type: 'vk-connect',
-          handler: 'VKWebAppInit',
-          params: {},
-          requestId: '1'
-        }, '*');
+        window.parent.postMessage({ type: 'vk-connect', handler: 'VKWebAppInit', params: {}, requestId: '1' }, '*');
       }
     })();
   </script>
@@ -41,7 +39,6 @@
     }
     .header-title { font-size: 18px; font-weight: 700; color: #000000; }
     .header-sub { font-size: 12px; color: #65676b; margin-top: 2px; }
-    .badge { background: #e7f3ff; color: #1877f2; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 20px; }
     .container { max-width: 600px; margin: 0 auto; padding: 16px; }
     .tabs { display: flex; background: #e4e6eb; padding: 4px; border-radius: 12px; margin-bottom: 16px; }
     .tab-btn {
@@ -78,8 +75,6 @@
     .result-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ebedf0; padding-bottom: 10px; margin-bottom: 12px; }
     .device-tag { background: #e6f4ea; color: #137333; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; }
     .recipe-text { font-size: 14px; color: #1c1e21; white-space: pre-line; line-height: 1.5; }
-    details { margin-top: 14px; padding-top: 10px; border-top: 1px solid #ebedf0; font-size: 12px; color: #65676b; }
-    pre { background: #1e1e1e; color: #4af626; padding: 10px; border-radius: 8px; overflow-x: auto; margin-top: 8px; font-size: 11px; }
   </style>
 </head>
 <body>
@@ -88,18 +83,18 @@
       <div class="header-title">Моя Кухня ИИ</div>
       <div class="header-sub" id="user-greeting">Настройте инвентарь и продукты</div>
     </div>
-     </div>
-    <div class="container">
+  </div>
+  <div class="container">
     <div class="tabs">
       <button type="button" class="tab-btn active" id="tab-kitchen" onclick="switchTab('kitchen')">1. Моя кухня</button>
       <button type="button" class="tab-btn" id="tab-cook" onclick="switchTab('cook')">2. Что приготовить?</button>
     </div>
-    <!-- ЭКРАН 1: КОНСТРУКТОР КУХНИ -->
+
     <div id="screen-kitchen">
       <div class="card">
         <div class="card-title">Техника на кухне</div>
         <div class="card-desc">Отметьте приборы, которые у вас есть</div>
-                <div class="chips-wrap" id="appliances-list">
+        <div class="chips-wrap" id="appliances-list">
           <button type="button" class="chip" onclick="toggleChip(this)">Газовая плита</button>
           <button type="button" class="chip" onclick="toggleChip(this)">Электрическая плита</button>
           <button type="button" class="chip selected" onclick="toggleChip(this)">Индукционная плита</button>
@@ -148,8 +143,6 @@
 
       <button type="button" class="primary-btn" onclick="saveAndContinue()">Сохранить кухню и перейти к рецептам →</button>
     </div>
-
-    <!-- ЭКРАН 2: ГЕНЕРАЦИЯ РЕЦЕПТА -->
     <div id="screen-cook" class="hidden">
       <div class="summary-bar">
         <div>
@@ -187,41 +180,73 @@
     if (window.vkBridge) {
       vkBridge.send('VKWebAppInit');
       vkBridge.send('VKWebAppGetUserInfo').then(function(data) {
-if (data && data.first_name) {
-document.getElementById('user-greeting').innerText = 'Привет, ' + data.first_name + '! Настрой свою кухню';
-}
-}).catch(function() {});
-}
-var selectedTime = 'до 30 минут';
-function toggleChip(btn) {
-btn.classList.toggle('selected');
-updateSummary();
-}
-function getSelectedTexts(containerId) {
-var container = document.getElementById(containerId);
-var selected = container.querySelectorAll('.chip.selected');
-var result = [];
-for (var i = 0; i < selected.length; i++) {
-result.push(selected[i].innerText);
-}
-return result;
-}
-function updateSummary() {
-var a = getSelectedTexts('appliances-list').length;
-var t = getSelectedTexts('tools-list').length;
-var p = getSelectedTexts('pantry-list').length;
-document.getElementById('profile-summary').innerText = 'Приборов: ' + a + ', посуды: ' + t + ', база: ' + p;
-}
-function switchTab(tab) {
-document.getElementById('screen-kitchen').classList.toggle('hidden', tab !== 'kitchen');
-document.getElementById('screen-cook').classList.toggle('hidden', tab !== 'cook');
-document.getElementById('tab-kitchen').classList.toggle('active', tab === 'kitchen');
-document.getElementById('tab-cook').classList.toggle('active', tab === 'cook');
-updateSummary();
-}
-function saveAndContinue() {
-switchTab('cook');
-}
+        if (data && data.first_name) {
+          document.getElementById('user-greeting').innerText = 'Привет, ' + data.first_name + '! Настрой свою кухню';
+        }
+      }).catch(function() {});
+    }
+
+    var selectedTime = 'до 30 минут';
+
+    function toggleChip(btn) {
+      btn.classList.toggle('selected');
+      updateSummary();
+      saveKitchenState();
+    }
+
+    function saveKitchenState() {
+      var state = {
+        appliances: getSelectedTexts('appliances-list'),
+        tools: getSelectedTexts('tools-list'),
+        pantry: getSelectedTexts('pantry-list')
+      };
+      try { localStorage.setItem('my_kitchen_profile', JSON.stringify(state)); } catch (e) {}
+    }
+
+    function loadKitchenState() {
+      try {
+        var raw = localStorage.getItem('my_kitchen_profile');
+        if (!raw) return;
+        var state = JSON.parse(raw);
+        ['appliances', 'tools', 'pantry'].forEach(function(key) {
+          var list = document.getElementById(key + '-list');
+          if (!list || !state[key]) return;
+          list.querySelectorAll('.chip').forEach(function(btn) {
+            btn.classList.toggle('selected', state[key].indexOf(btn.innerText) !== -1);
+          });
+        });
+      } catch (e) {}
+    }
+
+    function getSelectedTexts(containerId) {
+      var container = document.getElementById(containerId);
+      var selected = container.querySelectorAll('.chip.selected');
+      var result = [];
+      for (var i = 0; i < selected.length; i++) {
+        result.push(selected[i].innerText);
+      }
+      return result;
+    }
+
+    function updateSummary() {
+      var a = getSelectedTexts('appliances-list').length;
+      var t = getSelectedTexts('tools-list').length;
+      var p = getSelectedTexts('pantry-list').length;
+      document.getElementById('profile-summary').innerText = 'Приборов: ' + a + ', посуды: ' + t + ', база: ' + p;
+    }
+
+    function switchTab(tab) {
+      document.getElementById('screen-kitchen').classList.toggle('hidden', tab !== 'kitchen');
+      document.getElementById('screen-cook').classList.toggle('hidden', tab !== 'cook');
+      document.getElementById('tab-kitchen').classList.toggle('active', tab === 'kitchen');
+      document.getElementById('tab-cook').classList.toggle('active', tab === 'cook');
+      updateSummary();
+    }
+
+    function saveAndContinue() {
+      switchTab('cook');
+    }
+
     function selectTime(btn, timeStr) {
       var btns = document.querySelectorAll('.time-btn');
       for (var i = 0; i < btns.length; i++) {
@@ -255,8 +280,9 @@ switchTab('cook');
         current_ingredients: fridge,
         max_time: selectedTime
       };
+
       try {
-        var response = await fetch('https://functions.yandexcloud.net/d4evtag80v51k6798sqj', {
+        var response = await fetch('https://yandexcloud.net', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -267,9 +293,8 @@ switchTab('cook');
         document.getElementById('result-box').classList.remove('hidden');
         document.getElementById('recipe-device').innerText = appliances[0] || 'Под вашу кухню';
         var rawText = data.recipe || ('Ошибка: ' + (data.error || 'Нет ответа от ИИ'));
-var formattedHtml = rawText.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-document.getElementById('recipe-content').innerHTML = formattedHtml;
-        document.getElementById('debug-json').innerText = JSON.stringify(payload, null, 2);
+        var formattedHtml = rawText.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        document.getElementById('recipe-content').innerHTML = formattedHtml;
       } catch (err) {
         alert('Ошибка соединения с сервером ИИ: ' + err.message);
       } finally {
@@ -277,6 +302,9 @@ document.getElementById('recipe-content').innerHTML = formattedHtml;
         btn.disabled = false;
       }
     }
+
+    loadKitchenState();
+    updateSummary();
   </script>
 </body>
 </html>
